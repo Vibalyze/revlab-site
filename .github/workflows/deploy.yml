@@ -1,4 +1,4 @@
-# Every push to main checks the site and publishes it to https://getrevlab.com (GitHub Pages).
+# Every push to main publishes the redirect stubs to https://vibalyze.github.io/revlab-site/ (GitHub Pages).
 name: Deploy site
 
 on:
@@ -44,7 +44,7 @@ jobs:
       - name: Stage site
         run: |
           mkdir _site
-          cp -R *.html CNAME _site/
+          cp -R *.html _site/
           # copy asset folders if any get added later
           for d in assets img images css js .well-known; do [ -d "$d" ] && cp -R "$d" _site/; done
           touch _site/.nojekyll
