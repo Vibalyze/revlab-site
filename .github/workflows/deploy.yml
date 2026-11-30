@@ -1,0 +1,57 @@
+# Every push to main checks the site and publishes it to https://getrevlab.com (GitHub Pages).
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check pages
+        run: |
+          fail=0
+          for f in index.html privacy.html support.html; do
+            [ -f "$f" ] || { echo "::error::missing $f"; fail=1; }
+          done
+          # every relative href/src must point at a file in the repo
+          for f in *.html; do
+            grep -oE '(href|src)="[^"#?]+' "$f" | sed -E 's/^(href|src)="//' \
+              | grep -vE '^(https?:|mailto:|tel:|/)' | sort -u | while read -r p; do
+                [ -e "$p" ] || { echo "::error file=$f::broken link $p"; echo x >> .broken; }
+              done
+          done
+          [ -f .broken ] && fail=1
+          rm -f .broken
+          exit $fail
+
+      - name: Stage site
+        run: |
+          mkdir _site
+          cp -R *.html CNAME _site/
+          # copy asset folders if any get added later
+          for d in assets img images css js .well-known; do [ -d "$d" ] && cp -R "$d" _site/; done
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
